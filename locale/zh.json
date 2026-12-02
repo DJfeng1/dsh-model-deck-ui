@@ -1,0 +1,14 @@
+{
+  "menu.model": "模型",
+  "search.placeholder": "搜索模型…",
+  "search.empty": "没有匹配的模型。",
+  "status.loading": "正在加载模型…",
+  "trigger.fallback": "选择模型",
+  "action.reload": "刷新",
+  "effort.providerDefault": "跟随模型默认",
+  "error.action": "操作失败：{message}",
+  "warning.groupLoad": "{name} 加载失败：{message}",
+  "credit.balance": "余额",
+  "credit.points": "积分",
+  "credit.refresh": "刷新余额 / 积分"
+}

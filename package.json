@@ -1,0 +1,33 @@
+{
+  "name": "dsh-model-deck-ui",
+  "version": "1.0.0",
+  "description": "Horizontal, platform-grouped model picker for DeepSeek with live credit badges.",
+  "private": true,
+  "type": "module",
+  "keywords": ["dsh", "dsh-plugin", "deepseek", "model-picker", "ui"],
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "docs/preview.png",
+    "locale/*.json"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-model-selection"
+      ]
+    }
+  }
+}

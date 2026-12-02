@@ -1,0 +1,14 @@
+{
+  "menu.model": "Model",
+  "search.placeholder": "Search models…",
+  "search.empty": "No matching models.",
+  "status.loading": "Loading models…",
+  "trigger.fallback": "Select model",
+  "action.reload": "Reload",
+  "effort.providerDefault": "Provider default",
+  "error.action": "Model operation failed: {message}",
+  "warning.groupLoad": "{name} failed to load: {message}",
+  "credit.balance": "Balance",
+  "credit.points": "Credits",
+  "credit.refresh": "Refresh balance / credits"
+}

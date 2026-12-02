@@ -1,0 +1,8 @@
+# Loader patch for the dsh-model-deck-ui bundle.
+#
+# One row: the package itself. Its `dsh.client` section carries the browser half,
+# so the Loader mounts the Host stub here and the web shell loads `client.js`
+# into the page.
+- insert:
+    - id: model-deck
+      name: dsh-model-deck-ui
