@@ -13,6 +13,7 @@ window.__ModuleLoader__.load({
         'effort.providerDefault': '默认', 'error.action': '操作失败：{message}',
         'warning.groupLoad': '{name} 加载失败：{message}', 'platforms': '平台', 'models': '个模型',
         'credit.balance': '余额', 'credit.points': '积分', 'credit.refresh': '刷新余额 / 积分',
+        'claim.button': '一键签到', 'claim.running': '签到中…', 'claim.idle': '一键签到所有平台', 'claim.result': '签到 {count} 号，获得 {credit} 积分', 'claim.none': '没有可签到的账号', 'claim.fail': '签到失败：{message}', 'claim.ineligible': '{count} 个账号无资格', 'claim.notice': '签到结果',
         'credit.partial': '部分平台未返回余额', 'credit.noAccount': '未登录账号',
         'hidden.show': '显示不可用平台', 'hidden.hide': '隐藏不可用平台',
         'hidden.count': '已隐藏 {count} 个不可用平台', 'hidden.none': '',
@@ -24,6 +25,7 @@ window.__ModuleLoader__.load({
         'effort.providerDefault': 'Default', 'error.action': 'Model operation failed: {message}',
         'warning.groupLoad': '{name} failed to load: {message}', 'platforms': 'Platforms', 'models': 'models',
         'credit.balance': 'Balance', 'credit.points': 'Credits', 'credit.refresh': 'Refresh balance / credits',
+        'claim.button': 'Check in', 'claim.running': 'Checking in…', 'claim.idle': 'Check in all platforms', 'claim.result': 'Claimed {count}, got {credit} credits', 'claim.none': 'No accounts to check in', 'claim.fail': 'Check-in failed: {message}', 'claim.ineligible': '{count} ineligible', 'claim.notice': 'Check-in results',
         'credit.partial': 'Some platforms returned no balance', 'credit.noAccount': 'No account',
         'hidden.show': 'Show unavailable platforms', 'hidden.hide': 'Hide unavailable platforms',
         'hidden.count': 'Hid {count} unavailable platform(s)', 'hidden.none': '',
@@ -57,6 +59,10 @@ window.__ModuleLoader__.load({
 .dsh-md-rail-label{padding:4px 10px 8px;color:#6f7488;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
 .dsh-md-credit-refresh{width:20px;height:20px;border:0;border-radius:6px;background:transparent;color:#6f7488;font-size:13px;line-height:1;cursor:pointer;transition:background .15s,color .15s}
 .dsh-md-credit-refresh:hover{background:rgba(255,255,255,.07);color:#c3cbff}
+.dsh-md-claim{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;margin-left:auto;border:1px solid rgba(72,201,176,.28);border-radius:7px;background:rgba(72,201,176,.1);color:#6dd8bf;font-size:10px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.dsh-md-claim:hover:not(:disabled){background:rgba(72,201,176,.18);border-color:rgba(72,201,176,.5);color:#a2efe0}
+.dsh-md-claim:disabled{opacity:.55;cursor:default}
+.dsh-md-claim-notice{max-width:236px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6dd8bf;font-size:10px}
 .dsh-md-rail-item{display:flex;align-items:center;gap:9px;position:relative;width:100%;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:#a8adbd;text-align:left;font-size:12px;cursor:pointer;transition:background .15s,color .15s}
 .dsh-md-rail-item:hover{background:rgba(255,255,255,.05);color:#e8e9ef}
 .dsh-md-rail-item.dsh-md-rail-active{background:linear-gradient(90deg,rgba(109,133,255,.18),rgba(109,133,255,.05));color:#fff;font-weight:600}
@@ -141,6 +147,25 @@ window.__ModuleLoader__.load({
       opencode: { provider: 'opencode', unit: 'points' },
       'meoo-web': { route: 'meooweb', unit: 'points' },
     };
+
+    // 实测失效模型：来自 ~/.dsh/channel-pack/token-ledger.json 的请求/错误统计（截至 2026-12-07）。
+    // 只列错误率 >= 50% 的条目；偶发错误（如 1131 请求 8 错误的 workbuddy/deepseek-v4.1-flash）不算。
+    // 若某模型恢复可用，删掉对应行即可让它重新出现在选择器里。
+    const BLOCKED_MODELS = new Set([
+      'codearts/deepseek-v4.1-flash',   // 2 请求 / 2 错误 (100%)
+      'loomy/deepseek-v4.1-flash-1017', // 5 请求 / 3 错误 (60%)
+      'workbuddy/gpt-6-astra',          // 1 请求 / 1 错误 (100%)
+      'lobsterai/deepseek-flash',       // 1 请求 / 1 错误 (100%)
+      'minimax/MiniMax-M4',             // 1 请求 / 1 错误 (100%)
+      'loomy/auto',                     // 1 请求 / 1 错误 (100%)
+      'qodercn/auto',                   // 1 请求 / 1 错误 (100%)
+      'zcode/GLM-5.3',                  // 1 请求 / 1 错误 (100%)
+    ]);
+
+    function isBlockedModel(groupId, model) {
+      if (!model) return false;
+      return BLOCKED_MODELS.has(groupId + '/' + model.id) || BLOCKED_MODELS.has(groupId + '/' + model.name);
+    }
 
     const apiBase = (() => {
       try { return new URL('api/get-it-for-free', document.baseURI).pathname; }
@@ -313,6 +338,25 @@ window.__ModuleLoader__.load({
       return { snapshot, deepseekValue, deepseekStatus: deepseek?.status, deepseekMessage: deepseek?.message || deepseek?.error || '', refresh };
     }
 
+    const CLAIM_PROVIDERS = ['codearts', 'buddy', 'lobsterai', 'qodercn', 'trae', 'loomy', 'raccoon', 'minimax', 'zcode'];
+
+    function formatClaimNotice(value, t) {
+      const summary = value?.summary ?? value ?? {};
+      const claimed = Number(summary.claimed ?? 0);
+      const credit = Number(summary.totalCredit ?? 0);
+      const results = Array.isArray(value?.results) ? value.results : [];
+      const failed = results.filter(row => row?.outcome?.kind === 'failed');
+      const ineligible = results.filter(row => row?.outcome?.kind === 'ineligible');
+      const parts = [];
+      if (claimed > 0) parts.push(t('claim.result', { count: String(claimed), credit: String(credit) }));
+      if (ineligible.length > 0) parts.push(t('claim.ineligible', { count: String(ineligible.length) }));
+      if (failed.length > 0) {
+        const reasons = failed.map(row => row?.outcome?.message).filter(Boolean).join('；');
+        parts.push(t('claim.fail', { message: reasons || String(failed.length) }));
+      }
+      return parts.length > 0 ? parts.join('；') : t('claim.none', {});
+    }
+
     function creditBadge(groupId, credits, t) {
       // Only platforms with a known credit source get a badge; others would
       // otherwise show a permanent "…" that looks like a stuck request.
@@ -374,6 +418,7 @@ window.__ModuleLoader__.load({
       const [query, setQuery] = useState('');
       const [provider, setProvider] = useState(null);
       const [showUnavailable, setShowUnavailable] = useState(false);
+      const [claimState, setClaimState] = useState({ busy: false, notice: '' });
       const [anchor, setAnchor] = useState(null);
       const { accountUi, accountRefresh } = props;
       const triggerRef = useRef(null);
@@ -388,7 +433,10 @@ window.__ModuleLoader__.load({
       // 原始分组先留给 useCredits，让积分探测覆盖所有平台；
       // 真正渲染的 groups 再根据探测结果把「没登录账号」的平台收起来。
       const rawGroups = useMemo(() => {
-        const list = [...(state.groups || [])].filter(group => group && Array.isArray(group.models) && group.models.length > 0);
+        const list = [...(state.groups || [])]
+          .filter(group => group && Array.isArray(group.models) && group.models.length > 0)
+          .map(group => ({ ...group, models: group.models.filter(model => !isBlockedModel(group.id, model)) }))
+          .filter(group => group.models.length > 0);
         const rankGroup = g => g.id === 'deepseek-account' ? 0 : g.id === 'deepseek-official' ? 1 : 2;
         list.sort((a, b) => rankGroup(a) - rankGroup(b));
         return list.filter(group => group.models.some(model => rank(model, query)))
@@ -396,6 +444,23 @@ window.__ModuleLoader__.load({
       }, [state.groups, query]);
 
       const credits = useCredits({ groups: rawGroups, accountUi, accountRefresh });
+
+      const claimAll = useCallback(async () => {
+        if (claimState.busy) return;
+        setClaimState({ busy: true, notice: '' });
+        const parts = [];
+        for (const provider of CLAIM_PROVIDERS) {
+          try {
+            const value = await channelRpc('credits.claimAll', { provider }, 180_000);
+            parts.push(provider + ': ' + formatClaimNotice(value, t));
+          } catch (error) {
+            // 单个渠道失败（未登录 / 不支持 / 上游异常）不中断其余渠道。
+            parts.push(provider + ': ' + t('claim.fail', { message: error?.message || String(error) }));
+          }
+        }
+        setClaimState({ busy: false, notice: parts.join('；') });
+        void credits.refresh();
+      }, [claimState.busy, credits.refresh, t]);
 
       const unavailable = useMemo(() => rawGroups.filter(group => {
         if (!CREDIT_PROVIDERS[group.id]) return false;
@@ -493,6 +558,14 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'dsh-md-brand-icon' }, '◈'),
                   h('span', null, t('menu.model', {})),
                 ),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-md-claim',
+                  title: t('claim.idle', {}),
+                  disabled: claimState.busy,
+                  onClick: claimAll,
+                }, claimState.busy ? t('claim.running', {}) : t('claim.button', {})),
+                claimState.notice ? h('span', { className: 'dsh-md-claim-notice', title: claimState.notice }, claimState.notice) : null,
                 h('input', {
                   className: 'dsh-md-search',
                   placeholder: t('search.placeholder', {}),

@@ -18,5 +18,13 @@
   "hidden.none": "",
   "platform.unavailable": "不可用（未登录账号）",
   "platform.empty": "该平台暂无可选模型",
-  "credit.refresh": "刷新余额 / 积分"
+  "credit.refresh": "刷新余额 / 积分",
+  "claim.button": "一键签到",
+  "claim.running": "签到中…",
+  "claim.idle": "一键签到所有平台",
+  "claim.result": "签到 {count} 号，获得 {credit} 积分",
+  "claim.none": "没有可签到的账号",
+  "claim.fail": "签到失败：{message}",
+  "claim.ineligible": "{count} 个账号无资格",
+  "claim.notice": "签到结果"
 }

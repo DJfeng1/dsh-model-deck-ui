@@ -18,5 +18,13 @@
   "hidden.none": "",
   "platform.unavailable": "Unavailable (no account)",
   "platform.empty": "No models on this platform",
-  "credit.refresh": "Refresh balance / credits"
+  "credit.refresh": "Refresh balance / credits",
+  "claim.button": "Check in",
+  "claim.running": "Checking in…",
+  "claim.idle": "Check in all platforms",
+  "claim.result": "Claimed {count}, got {credit} credits",
+  "claim.none": "No accounts to check in",
+  "claim.fail": "Check-in failed: {message}",
+  "claim.ineligible": "{count} ineligible",
+  "claim.notice": "Check-in results"
 }

@@ -101,6 +101,11 @@ dsh plugin install /path/to/dsh-model-deck-ui
   所以选择行为、推理档位、失败重试逻辑和原版完全一致——这个插件只换皮，不换数据源。
 - 积分数据是**读取**已有的服务，不新建后端：DeepSeek 余额走 `accountUi` 快照，
   第三方走已经装好的渠道插件暴露的 RPC。
+- **一键签到**按钮调用 channel-pack 的 `credits.claimAll` RPC，对 9 个支持签到的渠道
+  （codearts / buddy / lobsterai / qodercn / trae / loomy / raccoon / minimax / zcode）
+  逐号领取并汇总结果，再自动刷新积分。签到请求最多 180 秒，期间按钮变成「签到中…」。
+- **失效模型过滤**：根据 `~/.dsh/channel-pack/token-ledger.json` 的请求/错误统计，
+  错误率 ≥ 50% 的模型（`BLOCKED_MODELS`）在卡座里自动隐藏；偶发错误不误删。
 - 样式以 `<style data-plugin>` 注入，作用域限定在 `.dsh-md-*` 前缀里，不污染 DSH 全局样式。
 
 ## 兼容性
@@ -118,6 +123,8 @@ dsh plugin install /path/to/dsh-model-deck-ui
 - 积分查询依赖上游接口，弱网或上游限流时会短暂显示 `—`，点 `↻` 重试即可。
 - 「隐藏不可用平台」只依据**积分探测的明确结果**（上游返回 0 个账号）。判断不了的时候
   一律按可用处理；被隐藏的平台可以随时从底部入口重新展开。
+- 失效模型黑名单是一份**本地静态清单**（`client.js` 的 `BLOCKED_MODELS`），来自本机的实测
+  统计；恢复可用后删掉对应行即可重新显示。
 
 ## 许可
 
