@@ -62,6 +62,8 @@ window.__ModuleLoader__.load({
 .dsh-md-claim{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;margin-left:auto;border:1px solid rgba(72,201,176,.28);border-radius:7px;background:rgba(72,201,176,.1);color:#6dd8bf;font-size:10px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
 .dsh-md-claim:hover:not(:disabled){background:rgba(72,201,176,.18);border-color:rgba(72,201,176,.5);color:#a2efe0}
 .dsh-md-claim:disabled{opacity:.55;cursor:default}
+.dsh-md-claim-trigger{margin-left:8px;height:30px;padding:0 10px;font-size:13px}
+.dsh-md-claim-notice-trigger{position:fixed;bottom:14px;right:18px;z-index:2147483100;max-width:420px;white-space:normal;background:#1b1d24;padding:8px 12px;border:1px solid rgba(72,201,176,.3);border-radius:8px}
 .dsh-md-claim-notice{max-width:236px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6dd8bf;font-size:10px}
 .dsh-md-rail-item{display:flex;align-items:center;gap:9px;position:relative;width:100%;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:#a8adbd;text-align:left;font-size:12px;cursor:pointer;transition:background .15s,color .15s}
 .dsh-md-rail-item:hover{background:rgba(255,255,255,.05);color:#e8e9ef}
@@ -160,6 +162,10 @@ window.__ModuleLoader__.load({
       'loomy/auto',                     // 1 请求 / 1 错误 (100%)
       'qodercn/auto',                   // 1 请求 / 1 错误 (100%)
       'zcode/GLM-5.3',                  // 1 请求 / 1 错误 (100%)
+      // 已知很快 402 的高消耗型号：Pro / Astra / 高价 flash，实测会迅速打光额度。
+      'trae/DeepSeek-V4-Pro',
+      'buddy/deepseek-v4-pro',
+      'loomy/Hy4-Flash',
     ]);
 
     function isBlockedModel(groupId, model) {
@@ -558,14 +564,6 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'dsh-md-brand-icon' }, '◈'),
                   h('span', null, t('menu.model', {})),
                 ),
-                h('button', {
-                  type: 'button',
-                  className: 'dsh-md-claim',
-                  title: t('claim.idle', {}),
-                  disabled: claimState.busy,
-                  onClick: claimAll,
-                }, claimState.busy ? t('claim.running', {}) : t('claim.button', {})),
-                claimState.notice ? h('span', { className: 'dsh-md-claim-notice', title: claimState.notice }, claimState.notice) : null,
                 h('input', {
                   className: 'dsh-md-search',
                   placeholder: t('search.placeholder', {}),
@@ -681,6 +679,14 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dsh-md-trigger-label' }, label),
           h('span', { className: 'dsh-md-trigger-chevron' }, open ? '▲' : '▼'),
         ),
+        h('button', {
+          type: 'button',
+          className: 'dsh-md-claim dsh-md-claim-trigger',
+          title: t('claim.idle', {}),
+          disabled: claimState.busy,
+          onClick: claimAll,
+        }, claimState.busy ? '⏳' : '⚡'),
+        claimState.notice ? h('span', { className: 'dsh-md-claim-notice dsh-md-claim-notice-trigger', title: claimState.notice }, claimState.notice.slice(0, 18)) : null,
         overlay,
       );
     }
