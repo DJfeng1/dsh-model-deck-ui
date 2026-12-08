@@ -10,5 +10,13 @@
   "warning.groupLoad": "{name} 加载失败：{message}",
   "credit.balance": "余额",
   "credit.points": "积分",
+  "credit.partial": "部分平台未返回余额",
+  "credit.noAccount": "未登录账号",
+  "hidden.show": "显示不可用平台",
+  "hidden.hide": "隐藏不可用平台",
+  "hidden.count": "已隐藏 {count} 个不可用平台",
+  "hidden.none": "",
+  "platform.unavailable": "不可用（未登录账号）",
+  "platform.empty": "该平台暂无可选模型",
   "credit.refresh": "刷新余额 / 积分"
 }

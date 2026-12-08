@@ -49,14 +49,18 @@ provider 直接当成「平台」来呈现，一个平台一张卡区，视觉�
 | --- | --- |
 | DeepSeek 账号 / 官方 | `ctx.accountUi` 的余额快照（Host 的 `account.getBalance`） |
 | 秒悟 · 网页版 | `GET /api/get-it-for-free/meooweb/credits` |
-| CodeBuddy / WorkBuddy / TRAE / LobsterAI / Qoder / Loomy / Raccoon | channel-pack 的 `credits.balances` RPC |
+| CodeBuddy / WorkBuddy / TRAE / LobsterAI / Qoder / Loomy / Raccoon / CodeArts / MiniMax / ZCode / Gemini / Cline / OpenCode | channel-pack 的 `credits.balances` RPC |
 
 设计上的几个取舍：
 
-- **没映射到的平台不显示徽章**，而不是显示一个永远转圈的 `…`。天翼 AI、CodeArts
-  这类没有余额接口的渠道，就干干净净只有名字和模型数。
+- **没映射到的平台不显示徽章**，而不是显示一个永远转圈的 `…`。这类没有余额接口
+  的渠道，就干干净净只有名字和模型数。
+- **积分探测结果分三态**：`ready`（账号在）、`empty`（明确没登录账号）、`error`
+  （网络/上游异常）。`empty` 的平台会被自动收进「不可用」分类，模型卡座里默认不显示，
+  左栏底部会提示「已隐藏 N 个不可用平台」，点一下可以临时展开；`error` 的平台一律保留，
+  绝不因为一次查询失败就把能用的模型藏掉。
 - **查询失败显示 `—`，不显示 `0`**。`0` 的语义是「用光了」，把失败画成 0 会让人
-  以为额度没了。
+  以为额度没了。徽章 `title` 上会写出失败原因或「未登录账号」，鼠标停上去就能看到。
 - 结果缓存 90 秒，避免每次打开面板都把所有平台的上游打一遍；右上角 `↻` 可以强制刷新。
 - 徽章是按平台聚合的：一个平台下多个账号的余额会加总显示。
 
@@ -112,6 +116,8 @@ dsh plugin install /path/to/dsh-model-deck-ui
   这里统一按数字显示并按平台加总，所以**跨平台之间不可直接比较**。
 - 第三方渠道的倍率（`x0.38` 之类）是目录里的静态快照，不是实时计费；插件不推断价格。
 - 积分查询依赖上游接口，弱网或上游限流时会短暂显示 `—`，点 `↻` 重试即可。
+- 「隐藏不可用平台」只依据**积分探测的明确结果**（上游返回 0 个账号）。判断不了的时候
+  一律按可用处理；被隐藏的平台可以随时从底部入口重新展开。
 
 ## 许可
 

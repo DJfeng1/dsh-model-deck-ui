@@ -10,5 +10,13 @@
   "warning.groupLoad": "{name} failed to load: {message}",
   "credit.balance": "Balance",
   "credit.points": "Credits",
+  "credit.partial": "Some platforms returned no balance",
+  "credit.noAccount": "No account",
+  "hidden.show": "Show unavailable platforms",
+  "hidden.hide": "Hide unavailable platforms",
+  "hidden.count": "Hid {count} unavailable platform(s)",
+  "hidden.none": "",
+  "platform.unavailable": "Unavailable (no account)",
+  "platform.empty": "No models on this platform",
   "credit.refresh": "Refresh balance / credits"
 }

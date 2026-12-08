@@ -13,6 +13,10 @@ window.__ModuleLoader__.load({
         'effort.providerDefault': '默认', 'error.action': '操作失败：{message}',
         'warning.groupLoad': '{name} 加载失败：{message}', 'platforms': '平台', 'models': '个模型',
         'credit.balance': '余额', 'credit.points': '积分', 'credit.refresh': '刷新余额 / 积分',
+        'credit.partial': '部分平台未返回余额', 'credit.noAccount': '未登录账号',
+        'hidden.show': '显示不可用平台', 'hidden.hide': '隐藏不可用平台',
+        'hidden.count': '已隐藏 {count} 个不可用平台', 'hidden.none': '',
+        'platform.unavailable': '不可用（未登录账号）', 'platform.empty': '该平台暂无可选模型',
       },
       en: {
         'menu.model': 'Model', 'search.placeholder': 'Search models…', 'search.empty': 'No matching models.',
@@ -20,6 +24,10 @@ window.__ModuleLoader__.load({
         'effort.providerDefault': 'Default', 'error.action': 'Model operation failed: {message}',
         'warning.groupLoad': '{name} failed to load: {message}', 'platforms': 'Platforms', 'models': 'models',
         'credit.balance': 'Balance', 'credit.points': 'Credits', 'credit.refresh': 'Refresh balance / credits',
+        'credit.partial': 'Some platforms returned no balance', 'credit.noAccount': 'No account',
+        'hidden.show': 'Show unavailable platforms', 'hidden.hide': 'Hide unavailable platforms',
+        'hidden.count': 'Hid {count} unavailable platform(s)', 'hidden.none': '',
+        'platform.unavailable': 'Unavailable (no account)', 'platform.empty': 'No models on this platform',
       },
     };
 
@@ -62,6 +70,9 @@ window.__ModuleLoader__.load({
 .dsh-md-dot.dsh-md-dot-spark{background:#f5c451;box-shadow:0 0 0 3px rgba(245,196,81,.14)}
 .dsh-md-rail-count{margin-left:auto;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.06);color:#8a8fa5;font-size:10px;font-weight:600}
 .dsh-md-rail-meta .dsh-md-rail-count{margin-left:auto}
+.dsh-md-rail-item.dsh-md-rail-unavailable{opacity:.48}
+.dsh-md-hidden-toggle{display:block;width:calc(100% - 20px);margin:6px 10px 0;padding:6px 8px;border:1px dashed rgba(255,255,255,.12);border-radius:8px;background:transparent;color:#8a8fa5;font-size:10px;cursor:pointer}
+.dsh-md-hidden-toggle:hover{border-color:rgba(139,157,255,.42);color:#c3cbff}
 .dsh-md-rail-body{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}
 .dsh-md-rail-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsh-md-rail-meta{display:flex;align-items:center;gap:6px;margin-top:2px}
@@ -120,6 +131,14 @@ window.__ModuleLoader__.load({
       raccoon: { provider: 'raccoon', unit: 'points' },
       buddy: { provider: 'buddy', unit: 'points' },
       workbuddy: { provider: 'workbuddy', unit: 'points' },
+      // 这三家早就接了 channel-pack 的 credits.balances，但一直没进这张表，
+      // 于是明明登录了账号、明明有积分接口，选择器上却一条徽章都不显示。
+      codearts: { provider: 'codearts', unit: 'points' },
+      minimax: { provider: 'minimax', unit: 'points' },
+      zcode: { provider: 'zcode', unit: 'points' },
+      gemini: { provider: 'gemini', unit: 'points' },
+      cline: { provider: 'cline', unit: 'points' },
+      opencode: { provider: 'opencode', unit: 'points' },
       'meoo-web': { route: 'meooweb', unit: 'points' },
     };
 
@@ -202,6 +221,29 @@ window.__ModuleLoader__.load({
       return text;
     }
 
+    // 一次积分探测的结果三态化：
+    //   ready —— 有账号：值和（或）原因都拿到了，徽章照常显示。
+    //   empty —— 上游明确回了 0 个账号。这不是「查询失败」，而是这个平台根本没登录，
+    //            它名下的模型一条也调不通，选择器里应当按「不可用」处理。
+    //   error —— 网络/上游异常，账号状态未知，绝不能因此把平台判死。
+    // 旧实现只有「有值 / 没值」两态，于是空账号平台会永远挂着一个转圈的省略号，
+    // 而真正的失败又和「还没查到」长得一模一样。
+    function classifyCredit(accounts, error) {
+      const rows = Array.isArray(accounts) ? accounts : null;
+      if (error) {
+        const message = String(error?.message || error);
+        if (/unsupported|bad-request|no.?account|not.?found/i.test(message)) return { status: 'empty', value: null, message };
+        return { status: 'error', value: null, message };
+      }
+      if (rows === null) return { status: 'error', value: null, message: 'bad-response' };
+      if (rows.length === 0) return { status: 'empty', value: null, message: null };
+      const value = creditTotal(rows);
+      // 账号在、但上游没给数字（比如 CodeArts 的 token 计费账号）：
+      // 平台可用，只是没有「积分」这个概念，徽章显示占位符而不是把平台藏起来。
+      const firstError = rows.map(row => row?.error).find(text => typeof text === 'string' && text !== '') || null;
+      return { status: 'ready', value, message: firstError };
+    }
+
     function useCredits(props) {
       const { groups, accountUi, accountRefresh } = props;
       const [snapshot, setSnapshot] = useState({});
@@ -226,9 +268,11 @@ window.__ModuleLoader__.load({
             } else {
               data = await channelRpc('credits.balances', { provider: source.provider }, 90_000);
             }
-            return { id, value: creditTotal(data?.accounts), error: null, time: Date.now() };
+            const verdict = classifyCredit(data?.accounts, null);
+            return { id, ...verdict, accounts: Array.isArray(data?.accounts) ? data.accounts.length : 0, time: Date.now() };
           } catch (error) {
-            return { id, value: null, error: String(error?.message || error), time: Date.now() };
+            const verdict = classifyCredit(null, error);
+            return { id, ...verdict, accounts: -1, time: Date.now() };
           } finally {
             inflight.current.delete(id);
           }
@@ -266,7 +310,7 @@ window.__ModuleLoader__.load({
             return Number.isFinite(amount) ? sum + amount : sum;
           }, 0) : null)
         : null;
-      return { snapshot, deepseekValue, deepseekStatus: deepseek?.status, refresh };
+      return { snapshot, deepseekValue, deepseekStatus: deepseek?.status, deepseekMessage: deepseek?.message || deepseek?.error || '', refresh };
     }
 
     function creditBadge(groupId, credits, t) {
@@ -276,28 +320,45 @@ window.__ModuleLoader__.load({
       if (!known) return null;
       let value = null;
       let status = null;
+      let message = '';
       let label = t('credit.balance', {});
       if (groupId === 'deepseek-account' || groupId === 'deepseek-official') {
         value = credits.deepseekValue;
         status = credits.deepseekStatus;
+        message = credits.deepseekMessage || '';
       } else {
         const row = credits.snapshot[groupId];
         value = row?.value ?? null;
-        status = row ? (row.error ? 'failed' : 'ready') : null;
+        status = row?.status ?? null;
+        message = row?.message || '';
         label = t('credit.points', {});
       }
       let className = 'dsh-md-credit';
       let text;
-      if (value !== null && value !== undefined) {
+      let title = label;
+      if (value !== null && value !== undefined && Number.isFinite(value)) {
         text = formatCredit(value, 'points');
-      } else if (status === 'failed') {
+        if (message) title += ': ' + message;
+      } else if (status === 'error' || status === 'failed') {
+        // 真正查失败：保留红色徽章和原因，绝不把自己伪装成「余额为零」。
         className += ' dsh-md-credit-error';
         text = '—';
+        title += ': ' + (message || t('credit.partial', {}));
+      } else if (status === 'empty') {
+        // 明确没账号：平台不可用，但原因与普通网络失败不同。
+        className += ' dsh-md-credit-error';
+        text = '—';
+        title += ': ' + (message || t('credit.noAccount', {}));
+      } else if (status === 'ready') {
+        // 有账号但上游没给数字（例如按 token 计费的账号）。
+        className += ' dsh-md-credit-wait';
+        text = '—';
+        title += ': ' + (message || t('credit.partial', {}));
       } else {
         className += ' dsh-md-credit-wait';
         text = '…';
       }
-      return h('span', { className, title: label + ': ' + (text || '') },
+      return h('span', { className, title },
         h('span', { className: 'dsh-md-credit-label' }, label),
         h('span', { className: 'dsh-md-credit-value' }, text),
       );
@@ -312,6 +373,7 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = useState(false);
       const [query, setQuery] = useState('');
       const [provider, setProvider] = useState(null);
+      const [showUnavailable, setShowUnavailable] = useState(false);
       const [anchor, setAnchor] = useState(null);
       const { accountUi, accountRefresh } = props;
       const triggerRef = useRef(null);
@@ -323,17 +385,28 @@ window.__ModuleLoader__.load({
 
       useEffect(() => { load(); }, [load]);
 
-      const groups = useMemo(() => {
-        const list = [...(state.groups || [])].filter(group => group && group.models);
+      // 原始分组先留给 useCredits，让积分探测覆盖所有平台；
+      // 真正渲染的 groups 再根据探测结果把「没登录账号」的平台收起来。
+      const rawGroups = useMemo(() => {
+        const list = [...(state.groups || [])].filter(group => group && Array.isArray(group.models) && group.models.length > 0);
         const rankGroup = g => g.id === 'deepseek-account' ? 0 : g.id === 'deepseek-official' ? 1 : 2;
         list.sort((a, b) => rankGroup(a) - rankGroup(b));
         return list.filter(group => group.models.some(model => rank(model, query)))
           .map(group => ({ ...group, models: group.models.filter(model => rank(model, query)) }));
       }, [state.groups, query]);
 
-      const credits = useCredits({ groups, accountUi, accountRefresh });
+      const credits = useCredits({ groups: rawGroups, accountUi, accountRefresh });
 
+      const unavailable = useMemo(() => rawGroups.filter(group => {
+        if (!CREDIT_PROVIDERS[group.id]) return false;
+        return credits.snapshot[group.id]?.status === 'empty';
+      }), [rawGroups, credits.snapshot]);
+      const hiddenCount = unavailable.length;
+      const groups = showUnavailable ? rawGroups : rawGroups.filter(group => !unavailable.some(item => item.id === group.id));
       const active = groups.find(g => g.id === provider) || groups[0];
+      useEffect(() => {
+        if (provider && !groups.some(g => g.id === provider)) setProvider(null);
+      }, [provider, groups]);
       const allModels = groups.flatMap(g => g.models.map(m => ({ group: g, model: m })));
       const current = state.current;
       const currentChoice = current
@@ -443,10 +516,12 @@ window.__ModuleLoader__.load({
                   ),
                   groups.map(g => {
                     const badge = creditBadge(g.id, credits, t);
+                    const unavailablePlatform = unavailable.some(item => item.id === g.id);
                     return h('button', {
                       key: g.id,
                       type: 'button',
-                      className: 'dsh-md-rail-item' + (active && g.id === active.id ? ' dsh-md-rail-active' : ''),
+                      className: 'dsh-md-rail-item' + (active && g.id === active.id ? ' dsh-md-rail-active' : '') + (unavailablePlatform ? ' dsh-md-rail-unavailable' : ''),
+                      title: unavailablePlatform ? t('platform.unavailable', {}) : undefined,
                       onClick: () => setProvider(g.id),
                     },
                       h('span', { className: 'dsh-md-dot ' + dotClass(g.id) }),
@@ -459,6 +534,12 @@ window.__ModuleLoader__.load({
                       ),
                     );
                   }),
+                  hiddenCount > 0 ? h('button', {
+                    key: '__hidden-toggle',
+                    type: 'button',
+                    className: 'dsh-md-hidden-toggle',
+                    onClick: () => setShowUnavailable(value => !value),
+                  }, showUnavailable ? t('hidden.hide', {}) : t('hidden.count', { count: hiddenCount })) : null,
                 ),
                 h('div', { className: 'dsh-md-main' },
                   h('div', { className: 'dsh-md-main-head' },
