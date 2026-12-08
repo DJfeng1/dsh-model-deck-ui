@@ -101,11 +101,15 @@ dsh plugin install /path/to/dsh-model-deck-ui
   所以选择行为、推理档位、失败重试逻辑和原版完全一致——这个插件只换皮，不换数据源。
 - 积分数据是**读取**已有的服务，不新建后端：DeepSeek 余额走 `accountUi` 快照，
   第三方走已经装好的渠道插件暴露的 RPC。
-- **一键签到**按钮调用 channel-pack 的 `credits.claimAll` RPC，对 9 个支持签到的渠道
-  （codearts / buddy / lobsterai / qodercn / trae / loomy / raccoon / minimax / zcode）
-  逐号领取并汇总结果，再自动刷新积分。签到请求最多 180 秒，期间按钮变成「签到中…」。
+- **按平台签到**：左侧平台列表里每个可签到的平台右侧有独立 ⚡ 按钮，点它只对
+  这一个平台调用 `credits.claimAll` 签到（codearts / buddy / lobsterai / qodercn /
+  trae / loomy / raccoon / minimax / zcode），期间该按钮变 ⏳；结果在右下角提示并自动刷新积分。
+  平台栏顶部另有「一键签到所有平台」文字按钮，遍历全部 9 个渠道，期间变「签到中…」。
+  签到请求最多 180 秒。
 - **失效模型过滤**：根据 `~/.dsh/channel-pack/token-ledger.json` 的请求/错误统计，
   错误率 ≥ 50% 的模型（`BLOCKED_MODELS`）在卡座里自动隐藏；偶发错误不误删。
+  另含实测很快触发 402 的高消耗型号（DeepSeek-V4-Pro / deepseek-v4-pro / Hy4-Flash）。
+  模型卡上的推理标记只写「推理」二字，不带闪电，避免和签到 ⚡ 混淆。
 - 样式以 `<style data-plugin>` 注入，作用域限定在 `.dsh-md-*` 前缀里，不污染 DSH 全局样式。
 
 ## 兼容性

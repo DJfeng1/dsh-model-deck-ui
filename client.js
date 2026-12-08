@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
         'effort.providerDefault': '默认', 'error.action': '操作失败：{message}',
         'warning.groupLoad': '{name} 加载失败：{message}', 'platforms': '平台', 'models': '个模型',
         'credit.balance': '余额', 'credit.points': '积分', 'credit.refresh': '刷新余额 / 积分',
-        'claim.button': '一键签到', 'claim.running': '签到中…', 'claim.idle': '一键签到所有平台', 'claim.result': '签到 {count} 号，获得 {credit} 积分', 'claim.none': '没有可签到的账号', 'claim.fail': '签到失败：{message}', 'claim.ineligible': '{count} 个账号无资格', 'claim.notice': '签到结果',
+        'claim.button': '一键签到所有平台', 'claim.one': '签到 {name}', 'claim.running': '签到中…', 'claim.idle': '一键签到所有平台', 'claim.result': '签到 {count} 号，获得 {credit} 积分', 'claim.none': '没有可签到的账号', 'claim.fail': '签到失败：{message}', 'claim.ineligible': '{count} 个账号无资格', 'claim.notice': '签到结果',
         'credit.partial': '部分平台未返回余额', 'credit.noAccount': '未登录账号',
         'hidden.show': '显示不可用平台', 'hidden.hide': '隐藏不可用平台',
         'hidden.count': '已隐藏 {count} 个不可用平台', 'hidden.none': '',
@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
         'effort.providerDefault': 'Default', 'error.action': 'Model operation failed: {message}',
         'warning.groupLoad': '{name} failed to load: {message}', 'platforms': 'Platforms', 'models': 'models',
         'credit.balance': 'Balance', 'credit.points': 'Credits', 'credit.refresh': 'Refresh balance / credits',
-        'claim.button': 'Check in', 'claim.running': 'Checking in…', 'claim.idle': 'Check in all platforms', 'claim.result': 'Claimed {count}, got {credit} credits', 'claim.none': 'No accounts to check in', 'claim.fail': 'Check-in failed: {message}', 'claim.ineligible': '{count} ineligible', 'claim.notice': 'Check-in results',
+        'claim.button': 'Check in all platforms', 'claim.one': 'Check in {name}', 'claim.running': 'Checking in…', 'claim.idle': 'Check in all platforms', 'claim.result': 'Claimed {count}, got {credit} credits', 'claim.none': 'No accounts to check in', 'claim.fail': 'Check-in failed: {message}', 'claim.ineligible': '{count} ineligible', 'claim.notice': 'Check-in results',
         'credit.partial': 'Some platforms returned no balance', 'credit.noAccount': 'No account',
         'hidden.show': 'Show unavailable platforms', 'hidden.hide': 'Hide unavailable platforms',
         'hidden.count': 'Hid {count} unavailable platform(s)', 'hidden.none': '',
@@ -77,6 +77,14 @@ window.__ModuleLoader__.load({
 .dsh-md-dot.dsh-md-dot-glm{background:#ff7594;box-shadow:0 0 0 3px rgba(255,117,148,.14)}
 .dsh-md-dot.dsh-md-dot-spark{background:#f5c451;box-shadow:0 0 0 3px rgba(245,196,81,.14)}
 .dsh-md-rail-count{margin-left:auto;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.06);color:#8a8fa5;font-size:10px;font-weight:600}
+.dsh-md-rail-row{display:flex;align-items:center;gap:4px;border-radius:9px}
+.dsh-md-rail-row .dsh-md-rail-item{flex:1;min-width:0}
+.dsh-md-rail-claim{flex:none;width:28px;height:28px;border:1px solid rgba(72,201,176,.28);border-radius:7px;background:rgba(72,201,176,.1);color:#6dd8bf;font-size:12px;cursor:pointer;transition:background .15s,border-color .15s}
+.dsh-md-rail-claim:hover:not(:disabled){background:rgba(72,201,176,.2);border-color:rgba(72,201,176,.5)}
+.dsh-md-rail-claim:disabled{opacity:.5;cursor:default}
+.dsh-md-rail-claim-all{margin-left:auto;padding:4px 9px;border:1px solid rgba(72,201,176,.32);border-radius:7px;background:rgba(72,201,176,.12);color:#6dd8bf;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
+.dsh-md-rail-claim-all:hover:not(:disabled){background:rgba(72,201,176,.2)}
+.dsh-md-rail-claim-all:disabled{opacity:.5;cursor:default}
 .dsh-md-rail-meta .dsh-md-rail-count{margin-left:auto}
 .dsh-md-rail-item.dsh-md-rail-unavailable{opacity:.48}
 .dsh-md-hidden-toggle{display:block;width:calc(100% - 20px);margin:6px 10px 0;padding:6px 8px;border:1px dashed rgba(255,255,255,.12);border-radius:8px;background:transparent;color:#8a8fa5;font-size:10px;cursor:pointer}
@@ -425,6 +433,7 @@ window.__ModuleLoader__.load({
       const [provider, setProvider] = useState(null);
       const [showUnavailable, setShowUnavailable] = useState(false);
       const [claimState, setClaimState] = useState({ busy: false, notice: '' });
+      const [claimBusy, setClaimBusy] = useState({});
       const [anchor, setAnchor] = useState(null);
       const { accountUi, accountRefresh } = props;
       const triggerRef = useRef(null);
@@ -451,11 +460,36 @@ window.__ModuleLoader__.load({
 
       const credits = useCredits({ groups: rawGroups, accountUi, accountRefresh });
 
+      const CLAIM_ALIAS = { qoder: 'qodercn' };
+      const claimProviderFor = groupId => {
+        const provider = CLAIM_ALIAS[groupId] || groupId;
+        return CLAIM_PROVIDERS.indexOf(provider) >= 0 ? provider : null;
+      };
+      const runClaim = useCallback(async provider => {
+        setClaimBusy(prev => ({ ...prev, [provider]: true }));
+        let notice;
+        try {
+          const value = await channelRpc('credits.claimAll', { provider }, 180_000);
+          notice = provider + ': ' + formatClaimNotice(value, t);
+        } catch (error) {
+          notice = provider + ': ' + t('claim.fail', { message: error?.message || String(error) });
+        }
+        setClaimBusy(prev => ({ ...prev, [provider]: false }));
+        setClaimState({ busy: false, notice });
+        void credits.refresh();
+      }, [credits.refresh, t]);
+
+      const claimOne = useCallback(provider => {
+        if (!provider || claimBusy[provider]) return;
+        void runClaim(provider);
+      }, [claimBusy, runClaim]);
+
       const claimAll = useCallback(async () => {
         if (claimState.busy) return;
         setClaimState({ busy: true, notice: '' });
         const parts = [];
         for (const provider of CLAIM_PROVIDERS) {
+          setClaimBusy(prev => ({ ...prev, [provider]: true }));
           try {
             const value = await channelRpc('credits.claimAll', { provider }, 180_000);
             parts.push(provider + ': ' + formatClaimNotice(value, t));
@@ -463,6 +497,7 @@ window.__ModuleLoader__.load({
             // 单个渠道失败（未登录 / 不支持 / 上游异常）不中断其余渠道。
             parts.push(provider + ': ' + t('claim.fail', { message: error?.message || String(error) }));
           }
+          setClaimBusy(prev => ({ ...prev, [provider]: false }));
         }
         setClaimState({ busy: false, notice: parts.join('；') });
         void credits.refresh();
@@ -579,6 +614,13 @@ window.__ModuleLoader__.load({
                     h('div', { className: 'dsh-md-rail-label' }, t('platforms', {})),
                     h('button', {
                       type: 'button',
+                      className: 'dsh-md-rail-claim-all',
+                      title: t('claim.idle', {}),
+                      disabled: claimState.busy,
+                      onClick: claimAll,
+                    }, claimState.busy ? '⏳' : t('claim.button', {})),
+                    h('button', {
+                      type: 'button',
                       className: 'dsh-md-credit-refresh',
                       title: t('credit.refresh', {}),
                       'aria-label': t('credit.refresh', {}),
@@ -588,21 +630,33 @@ window.__ModuleLoader__.load({
                   groups.map(g => {
                     const badge = creditBadge(g.id, credits, t);
                     const unavailablePlatform = unavailable.some(item => item.id === g.id);
-                    return h('button', {
+                    const claimProvider = claimProviderFor(g.id);
+                    return h('div', {
                       key: g.id,
-                      type: 'button',
-                      className: 'dsh-md-rail-item' + (active && g.id === active.id ? ' dsh-md-rail-active' : '') + (unavailablePlatform ? ' dsh-md-rail-unavailable' : ''),
-                      title: unavailablePlatform ? t('platform.unavailable', {}) : undefined,
-                      onClick: () => setProvider(g.id),
+                      className: 'dsh-md-rail-row' + (active && g.id === active.id ? ' dsh-md-rail-row-active' : '') + (unavailablePlatform ? ' dsh-md-rail-unavailable' : ''),
                     },
-                      h('span', { className: 'dsh-md-dot ' + dotClass(g.id) }),
-                      h('span', { className: 'dsh-md-rail-body' },
-                        h('span', { className: 'dsh-md-rail-name' }, resolveText(g.name) || g.id),
-                        h('span', { className: 'dsh-md-rail-meta' },
-                          h('span', { className: 'dsh-md-rail-count' }, String(g.models.length)),
-                          badge,
+                      h('button', {
+                        type: 'button',
+                        className: 'dsh-md-rail-item' + (active && g.id === active.id ? ' dsh-md-rail-active' : ''),
+                        title: unavailablePlatform ? t('platform.unavailable', {}) : undefined,
+                        onClick: () => setProvider(g.id),
+                      },
+                        h('span', { className: 'dsh-md-dot ' + dotClass(g.id) }),
+                        h('span', { className: 'dsh-md-rail-body' },
+                          h('span', { className: 'dsh-md-rail-name' }, resolveText(g.name) || g.id),
+                          h('span', { className: 'dsh-md-rail-meta' },
+                            h('span', { className: 'dsh-md-rail-count' }, String(g.models.length)),
+                            badge,
+                          ),
                         ),
                       ),
+                      claimProvider ? h('button', {
+                        type: 'button',
+                        className: 'dsh-md-rail-claim',
+                        title: t('claim.one', { name: resolveText(g.name) || g.id }),
+                        disabled: !!claimBusy[claimProvider],
+                        onClick: event => { event.stopPropagation(); claimOne(claimProvider); },
+                      }, claimBusy[claimProvider] ? '⏳' : '⚡') : null,
                     );
                   }),
                   hiddenCount > 0 ? h('button', {
@@ -635,7 +689,7 @@ window.__ModuleLoader__.load({
                         h('div', { className: 'dsh-md-card-desc', title: model.description || '' }, model.description || resolveText(model.name) || model.name),
                         h('div', { className: 'dsh-md-card-meta' },
                           model.badge ? h('span', { className: 'dsh-md-badge' }, resolveText(model.badge.text) || model.badge.text) : null,
-                          model.reasoning ? h('span', { className: 'dsh-md-effort-tag' }, '⚡ 推理') : null,
+                          model.reasoning ? h('span', { className: 'dsh-md-effort-tag' }, '推理') : null,
                         ),
                       );
                     }) : h('div', { className: 'dsh-md-empty' }, t('search.empty', {})),
@@ -679,13 +733,6 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dsh-md-trigger-label' }, label),
           h('span', { className: 'dsh-md-trigger-chevron' }, open ? '▲' : '▼'),
         ),
-        h('button', {
-          type: 'button',
-          className: 'dsh-md-claim dsh-md-claim-trigger',
-          title: t('claim.idle', {}),
-          disabled: claimState.busy,
-          onClick: claimAll,
-        }, claimState.busy ? '⏳' : '⚡'),
         claimState.notice ? h('span', { className: 'dsh-md-claim-notice dsh-md-claim-notice-trigger', title: claimState.notice }, claimState.notice.slice(0, 18)) : null,
         overlay,
       );
